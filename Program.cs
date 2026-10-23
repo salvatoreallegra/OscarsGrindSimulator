@@ -1,11 +1,13 @@
 ﻿
 int tableMax = 1000;
+int tableMaxReached = 0;
 int betAmount = 1;
 int profit = 0;
 Random random = new Random();
 int gamesWon = 0;
 int gamesLost = 0;
 double winPercentage = 0.0;
+int largestWagerSoFar = betAmount;
 int RollDice()
 {
     
@@ -47,6 +49,10 @@ bool PassLineBet()
 for (int i = 0; i < 10000; i++)
 {
     bool result = PassLineBet();
+    if (betAmount > largestWagerSoFar)
+    {
+        largestWagerSoFar = betAmount; // Track the largest wager so far
+    }
     if (result)
     {
         profit += betAmount; // Win $1
@@ -61,7 +67,9 @@ for (int i = 0; i < 10000; i++)
         if(betAmount > tableMax)
         {
             betAmount = 1; // Reset bet if it exceeds table max
+            tableMaxReached++;
         }
+        
     }
 }
 
@@ -71,3 +79,5 @@ Console.WriteLine($"Profit/Loss Result: {profit}");
 Console.WriteLine($"Games Won: {gamesWon}");
 Console.WriteLine($"Games Lost: {gamesLost}");
 Console.WriteLine($"Win Percentage: {winPercentage:F2}%");
+Console.WriteLine($"Table Max Reached: {tableMaxReached}");
+Console.WriteLine($"Largest Wager Reached: {largestWagerSoFar}");
