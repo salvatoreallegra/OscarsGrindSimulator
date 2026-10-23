@@ -1,103 +1,211 @@
-﻿
-int tableMax = 1000;
+﻿using OscarsGrindSimulator;
+
+const int totalBets = 10000;
+const int tableMax = 1000;
+
 int tableMaxReached = 0;
 int betAmount = 1;
 int profit = 0;
-Random random = new Random();
 int gamesWon = 0;
 int gamesLost = 0;
-double winPercentage = 0.0;
+int gamesPushed = 0;
 int largestWagerSoFar = betAmount;
-bool[] betResults = new bool[10000];
+
 int currentWinStreak = 0;
 int longestWinStreak = 0;
-int RollDice()
+int currentLossStreak = 0;
+int longestLossStreak = 0;
+
+Random random = new Random();
+
+BetResult[] betResults = new BetResult[totalBets];
+
+// Choose betting strategy
+Console.WriteLine("CRAPS SIMULATOR");
+Console.WriteLine("----------------");
+Console.WriteLine("1. Pass Line");
+Console.WriteLine("2. Don't Pass");
+Console.Write("Choose your bet (1 or 2): ");
+
+string? selection = Console.ReadLine();
+
+while (selection != "1" && selection != "2")
 {
-    
-    int dice1 = random.Next(1, 7);
-    int dice2 = random.Next(1, 7);
-    return dice1 + dice2; // Returns the sum of two dice rolls
+    Console.Write("Invalid selection. Enter 1 or 2: ");
+    selection = Console.ReadLine();
 }
 
-bool PassLineBet()
-{
-    
-    int number = RollDice();
-    if(number == 7 || number == 11)
-    {
-        return true; // Win on first roll
-    }
-    else if (number == 2 || number == 3 || number == 12)
-    {
-        return false; // Lose on first roll
-    }
-    else
-    {
-        int point = number;
-        while (true)
-        {
-            number = RollDice();
-            if (number == point)
-            {
-                return true; // Win by hitting the point
-            }
-            else if (number == 7)
-            {
-                return false; // Lose by rolling a 7
-            }
-        }
-    }
-}
+string betType = selection == "1" ? "Pass Line" : "Don't Pass";
 
-for (int i = 0; i < 10000; i++)
+Console.WriteLine($"\nSimulating {totalBets:N0} {betType} bets...\n");
+
+// Run simulation
+for (int i = 0; i < totalBets; i++)
 {
-    bool result = PassLineBet();
+    BetResult result = selection == "1"
+        ? PassLineBet()
+        : DontPassBet();
+
     betResults[i] = result;
+
     if (betAmount > largestWagerSoFar)
     {
-        largestWagerSoFar = betAmount; // Track the largest wager so far
+        largestWagerSoFar = betAmount;
     }
-    if (result)
+
+    if (result == BetResult.Win)
     {
-        profit += betAmount; // Win $1
+        profit += betAmount;
         gamesWon++;
         betAmount = 1;
     }
-    else
+    else if (result == BetResult.Loss)
     {
-        profit -= betAmount; // Lose $1
+        profit -= betAmount;
         gamesLost++;
-        betAmount *= 2; // Double the bet for the next round
-        if(betAmount > tableMax)
+
+        betAmount *= 2;
+
+        if (betAmount > tableMax)
         {
-            betAmount = 1; // Reset bet if it exceeds table max
+            betAmount = 1;
             tableMaxReached++;
         }
-        
+    }
+    else
+    {
+        // Push: No money won or lost.
+        // Keep the same wager for the next bet.
+        gamesPushed++;
     }
 }
-foreach (bool won in betResults)
+
+// Analyze winning and losing streaks
+foreach (BetResult result in betResults)
 {
-    if (won)
+    if (result == BetResult.Win)
     {
         currentWinStreak++;
+        currentLossStreak = 0;
+
         if (currentWinStreak > longestWinStreak)
         {
             longestWinStreak = currentWinStreak;
         }
     }
-    else
+    else if (result == BetResult.Loss)
     {
+        currentLossStreak++;
         currentWinStreak = 0;
+
+        if (currentLossStreak > longestLossStreak)
+        {
+            longestLossStreak = currentLossStreak;
+        }
+    }
+
+    // Push does not interrupt either streak.
+}
+
+double winPercentage = gamesWon + gamesLost > 0
+    ? (double)gamesWon / (gamesWon + gamesLost) * 100
+    : 0;
+
+// Display results
+Console.WriteLine("SIMULATION RESULTS");
+Console.WriteLine("------------------------------");
+Console.WriteLine($"Bet Type:             {betType}");
+Console.WriteLine($"Total Bets:           {totalBets:N0}");
+Console.WriteLine($"Profit/Loss:          ${profit:N0}");
+Console.WriteLine($"Games Won:            {gamesWon:N0}");
+Console.WriteLine($"Games Lost:           {gamesLost:N0}");
+Console.WriteLine($"Games Pushed:         {gamesPushed:N0}");
+Console.WriteLine($"Win Percentage:       {winPercentage:F2}%");
+Console.WriteLine($"Table Max Reached:    {tableMaxReached:N0}");
+Console.WriteLine($"Largest Wager:        ${largestWagerSoFar:N0}");
+Console.WriteLine($"Longest Win Streak:   {longestWinStreak}");
+Console.WriteLine($"Longest Loss Streak:  {longestLossStreak}");
+
+
+// ---------------- FUNCTIONS ----------------
+
+int RollDice()
+{
+    int dice1 = random.Next(1, 7);
+    int dice2 = random.Next(1, 7);
+
+    return dice1 + dice2;
+}
+
+BetResult PassLineBet()
+{
+    int number = RollDice();
+
+    // Come-out roll
+    if (number == 7 || number == 11)
+    {
+        return BetResult.Win;
+    }
+
+    if (number == 2 || number == 3 || number == 12)
+    {
+        return BetResult.Loss;
+    }
+
+    // Establish point
+    int point = number;
+
+    while (true)
+    {
+        number = RollDice();
+
+        if (number == point)
+        {
+            return BetResult.Win;
+        }
+
+        if (number == 7)
+        {
+            return BetResult.Loss;
+        }
     }
 }
 
-winPercentage = (double)gamesWon / (gamesWon + gamesLost) * 100;
+BetResult DontPassBet()
+{
+    int number = RollDice();
 
-Console.WriteLine($"Profit/Loss Result: {profit}");
-Console.WriteLine($"Games Won: {gamesWon}");
-Console.WriteLine($"Games Lost: {gamesLost}");
-Console.WriteLine($"Win Percentage: {winPercentage:F2}%");
-Console.WriteLine($"Table Max Reached: {tableMaxReached}");
-Console.WriteLine($"Largest Wager Reached: {largestWagerSoFar}");
-Console.WriteLine($"Longest Win Streak: {longestWinStreak}");
+    // Come-out roll
+    if (number == 2 || number == 3)
+    {
+        return BetResult.Win;
+    }
+
+    if (number == 7 || number == 11)
+    {
+        return BetResult.Loss;
+    }
+
+    if (number == 12)
+    {
+        return BetResult.Push;
+    }
+
+    // Establish point
+    int point = number;
+
+    while (true)
+    {
+        number = RollDice();
+
+        if (number == 7)
+        {
+            return BetResult.Win;
+        }
+
+        if (number == point)
+        {
+            return BetResult.Loss;
+        }
+    }
+}
