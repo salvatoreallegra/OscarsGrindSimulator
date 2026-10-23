@@ -8,6 +8,9 @@ int gamesWon = 0;
 int gamesLost = 0;
 double winPercentage = 0.0;
 int largestWagerSoFar = betAmount;
+bool[] betResults = new bool[10000];
+int currentWinStreak = 0;
+int longestWinStreak = 0;
 int RollDice()
 {
     
@@ -49,6 +52,7 @@ bool PassLineBet()
 for (int i = 0; i < 10000; i++)
 {
     bool result = PassLineBet();
+    betResults[i] = result;
     if (betAmount > largestWagerSoFar)
     {
         largestWagerSoFar = betAmount; // Track the largest wager so far
@@ -72,6 +76,21 @@ for (int i = 0; i < 10000; i++)
         
     }
 }
+foreach (bool won in betResults)
+{
+    if (won)
+    {
+        currentWinStreak++;
+        if (currentWinStreak > longestWinStreak)
+        {
+            longestWinStreak = currentWinStreak;
+        }
+    }
+    else
+    {
+        currentWinStreak = 0;
+    }
+}
 
 winPercentage = (double)gamesWon / (gamesWon + gamesLost) * 100;
 
@@ -81,3 +100,4 @@ Console.WriteLine($"Games Lost: {gamesLost}");
 Console.WriteLine($"Win Percentage: {winPercentage:F2}%");
 Console.WriteLine($"Table Max Reached: {tableMaxReached}");
 Console.WriteLine($"Largest Wager Reached: {largestWagerSoFar}");
+Console.WriteLine($"Longest Win Streak: {longestWinStreak}");
