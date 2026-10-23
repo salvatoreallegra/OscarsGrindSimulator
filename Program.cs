@@ -1,5 +1,6 @@
 ﻿
-
+int tableMax = 1000;
+int betAmount = 1;
 int profit = 0;
 Random random = new Random();
 int gamesWon = 0;
@@ -48,13 +49,19 @@ for (int i = 0; i < 10000; i++)
     bool result = PassLineBet();
     if (result)
     {
-        profit += 1; // Win $10
+        profit += betAmount; // Win $1
         gamesWon++;
+        betAmount = 1;
     }
     else
     {
-        profit -= 1; // Lose $10
+        profit -= betAmount; // Lose $1
         gamesLost++;
+        betAmount *= 2; // Double the bet for the next round
+        if(betAmount > tableMax)
+        {
+            betAmount = 1; // Reset bet if it exceeds table max
+        }
     }
 }
 
