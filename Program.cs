@@ -1,4 +1,8 @@
-﻿int RollDice()
+﻿
+
+int profit = 0;
+
+int RollDice()
 {
     int dice1 = 0;
     int dice2 = 0;
@@ -23,7 +27,6 @@ bool PassLineBet()
     else
     {
         int point = number;
-        Console.WriteLine($"Point is set to: {point}");
         while (true)
         {
             number = RollDice();
@@ -38,4 +41,19 @@ bool PassLineBet()
         }
     }
 }
-Console.WriteLine($"Pass Line Result: {PassLineBet()}");
+
+for (int i = 0; i < 10000; i++)
+{
+    bool result = PassLineBet();
+    if (result)
+    {
+        profit += 1; // Win $10
+    }
+    else
+    {
+        profit -= 1; // Lose $10
+    }
+}
+
+
+Console.WriteLine($"Profit/Loss Result: {profit}");
