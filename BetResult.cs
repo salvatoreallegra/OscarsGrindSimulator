@@ -4,7 +4,7 @@ using System.Text;
 
 namespace OscarsGrindSimulator
 {
-    enum BetResult
+    public enum BetResult
     {
         Win,
         Loss,

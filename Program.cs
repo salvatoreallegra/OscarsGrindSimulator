@@ -1,211 +1,248 @@
-﻿using OscarsGrindSimulator;
+﻿
+using CrapsSimulator;
+using CrapsSimulator.Strategies;
+using OscarsGrindSimulator;
+using System;
 
-const int totalBets = 10000;
-const int tableMax = 1000;
+// ======================================
+// CRAPS BETTING STRATEGY SIMULATOR
+// ======================================
 
-int tableMaxReached = 0;
-int betAmount = 1;
-int profit = 0;
-int gamesWon = 0;
-int gamesLost = 0;
-int gamesPushed = 0;
-int largestWagerSoFar = betAmount;
-
-int currentWinStreak = 0;
-int longestWinStreak = 0;
-int currentLossStreak = 0;
-int longestLossStreak = 0;
+const int StartingBankroll = 3000;
+const int TableMaximum = 1000;
+const int NumberOfBets = 10000;
 
 Random random = new Random();
 
-BetResult[] betResults = new BetResult[totalBets];
-
-// Choose betting strategy
-Console.WriteLine("CRAPS SIMULATOR");
-Console.WriteLine("----------------");
+// SELECT CRAPS BET
+Console.WriteLine("=== CRAPS SIMULATOR ===");
+Console.WriteLine();
+Console.WriteLine("Choose your craps bet:");
 Console.WriteLine("1. Pass Line");
 Console.WriteLine("2. Don't Pass");
-Console.Write("Choose your bet (1 or 2): ");
+Console.Write("Selection: ");
 
-string? selection = Console.ReadLine();
+string? betChoice = Console.ReadLine();
 
-while (selection != "1" && selection != "2")
+bool playDontPass = betChoice == "2";
+
+// SELECT BETTING STRATEGY
+Console.WriteLine();
+Console.WriteLine("Choose your betting strategy:");
+Console.WriteLine("1. Flat Betting");
+Console.WriteLine("2. Martingale");
+Console.WriteLine("3. Oscar's Grind");
+Console.WriteLine("4. D'Alembert");
+Console.Write("Selection: ");
+
+string? strategyChoice = Console.ReadLine();
+
+IBettingStrategy strategy = strategyChoice switch
 {
-    Console.Write("Invalid selection. Enter 1 or 2: ");
-    selection = Console.ReadLine();
+    "1" => new FlatBettingStrategy(),
+    "2" => new MartingaleStrategy(),
+    "3" => new OscarsGrindStrategy(),
+    "4" => new DAlembertStrategy(),
+    _ => new FlatBettingStrategy()
+};
+
+strategy.Reset();
+
+// STATISTICS
+int bankroll = StartingBankroll;
+int wins = 0;
+int losses = 0;
+int pushes = 0;
+int betsPlayed = 0;
+
+int largestBet = 0;
+int tableMaxReached = 0;
+
+int currentWinStreak = 0;
+int currentLossStreak = 0;
+int longestWinStreak = 0;
+int longestLossStreak = 0;
+
+int highestBankroll = StartingBankroll;
+int lowestBankroll = StartingBankroll;
+
+int peakBankroll = StartingBankroll;
+int maximumDrawdown = 0;
+
+// SIMULATION
+for (int i = 0; i < NumberOfBets; i++)
+{
+    int bet = strategy.CurrentBet;
+
+    // Safety checks
+    if (bet > TableMaximum)
+    {
+        Console.WriteLine("Table maximum exceeded.");
+        break;
+    }
+
+    if (bet > bankroll)
+    {
+        Console.WriteLine("Insufficient bankroll to continue.");
+        break;
+    }
+
+    if (bet > largestBet)
+        largestBet = bet;
+
+    if (bet == TableMaximum)
+        tableMaxReached++;
+
+    BetResult result = playDontPass
+        ? DontPassBet()
+        : PassLineBet();
+
+    betsPlayed++;
+
+    switch (result)
+    {
+        case BetResult.Win:
+            bankroll += bet;
+            wins++;
+
+            currentWinStreak++;
+            currentLossStreak = 0;
+
+            longestWinStreak = Math.Max(
+                longestWinStreak,
+                currentWinStreak);
+
+            break;
+
+        case BetResult.Loss:
+            bankroll -= bet;
+            losses++;
+
+            currentLossStreak++;
+            currentWinStreak = 0;
+
+            longestLossStreak = Math.Max(
+                longestLossStreak,
+                currentLossStreak);
+
+            break;
+
+        case BetResult.Push:
+            pushes++;
+            break;
+    }
+
+    // Strategy determines the NEXT wager
+    strategy.RecordResult(result);
+
+    highestBankroll = Math.Max(highestBankroll, bankroll);
+    lowestBankroll = Math.Min(lowestBankroll, bankroll);
+
+    peakBankroll = Math.Max(peakBankroll, bankroll);
+
+    int drawdown = peakBankroll - bankroll;
+
+    maximumDrawdown = Math.Max(
+        maximumDrawdown,
+        drawdown);
 }
 
-string betType = selection == "1" ? "Pass Line" : "Don't Pass";
+// RESULTS
+int profit = bankroll - StartingBankroll;
 
-Console.WriteLine($"\nSimulating {totalBets:N0} {betType} bets...\n");
-
-// Run simulation
-for (int i = 0; i < totalBets; i++)
-{
-    BetResult result = selection == "1"
-        ? PassLineBet()
-        : DontPassBet();
-
-    betResults[i] = result;
-
-    if (betAmount > largestWagerSoFar)
-    {
-        largestWagerSoFar = betAmount;
-    }
-
-    if (result == BetResult.Win)
-    {
-        profit += betAmount;
-        gamesWon++;
-        betAmount = 1;
-    }
-    else if (result == BetResult.Loss)
-    {
-        profit -= betAmount;
-        gamesLost++;
-
-        betAmount *= 2;
-
-        if (betAmount > tableMax)
-        {
-            betAmount = 1;
-            tableMaxReached++;
-        }
-    }
-    else
-    {
-        // Push: No money won or lost.
-        // Keep the same wager for the next bet.
-        gamesPushed++;
-    }
-}
-
-// Analyze winning and losing streaks
-foreach (BetResult result in betResults)
-{
-    if (result == BetResult.Win)
-    {
-        currentWinStreak++;
-        currentLossStreak = 0;
-
-        if (currentWinStreak > longestWinStreak)
-        {
-            longestWinStreak = currentWinStreak;
-        }
-    }
-    else if (result == BetResult.Loss)
-    {
-        currentLossStreak++;
-        currentWinStreak = 0;
-
-        if (currentLossStreak > longestLossStreak)
-        {
-            longestLossStreak = currentLossStreak;
-        }
-    }
-
-    // Push does not interrupt either streak.
-}
-
-double winPercentage = gamesWon + gamesLost > 0
-    ? (double)gamesWon / (gamesWon + gamesLost) * 100
+double winPercentage = wins + losses > 0
+    ? (double)wins / (wins + losses) * 100
     : 0;
 
-// Display results
-Console.WriteLine("SIMULATION RESULTS");
-Console.WriteLine("------------------------------");
-Console.WriteLine($"Bet Type:             {betType}");
-Console.WriteLine($"Total Bets:           {totalBets:N0}");
-Console.WriteLine($"Profit/Loss:          ${profit:N0}");
-Console.WriteLine($"Games Won:            {gamesWon:N0}");
-Console.WriteLine($"Games Lost:           {gamesLost:N0}");
-Console.WriteLine($"Games Pushed:         {gamesPushed:N0}");
-Console.WriteLine($"Win Percentage:       {winPercentage:F2}%");
-Console.WriteLine($"Table Max Reached:    {tableMaxReached:N0}");
-Console.WriteLine($"Largest Wager:        ${largestWagerSoFar:N0}");
-Console.WriteLine($"Longest Win Streak:   {longestWinStreak}");
-Console.WriteLine($"Longest Loss Streak:  {longestLossStreak}");
+Console.WriteLine();
+Console.WriteLine("========== RESULTS ==========");
+Console.WriteLine($"Craps Bet: {(playDontPass ? "Don't Pass" : "Pass Line")}");
+Console.WriteLine($"Strategy: {strategy.Name}");
+Console.WriteLine();
+Console.WriteLine($"Starting Bankroll: ${StartingBankroll:N0}");
+Console.WriteLine($"Ending Bankroll:   ${bankroll:N0}");
+Console.WriteLine($"Net Profit:       ${profit:N0}");
+Console.WriteLine();
+Console.WriteLine($"Bets Played: {betsPlayed:N0}");
+Console.WriteLine($"Wins:        {wins:N0}");
+Console.WriteLine($"Losses:      {losses:N0}");
+Console.WriteLine($"Pushes:      {pushes:N0}");
+Console.WriteLine($"Win Rate:    {winPercentage:F2}%");
+Console.WriteLine();
+Console.WriteLine($"Largest Bet:          ${largestBet:N0}");
+Console.WriteLine($"Table Maximum Reached: {tableMaxReached:N0}");
+Console.WriteLine();
+Console.WriteLine($"Longest Winning Streak: {longestWinStreak}");
+Console.WriteLine($"Longest Losing Streak:  {longestLossStreak}");
+Console.WriteLine();
+Console.WriteLine($"Highest Bankroll: ${highestBankroll:N0}");
+Console.WriteLine($"Lowest Bankroll:  ${lowestBankroll:N0}");
+Console.WriteLine($"Maximum Drawdown: ${maximumDrawdown:N0}");
+Console.WriteLine("=============================");
 
-
-// ---------------- FUNCTIONS ----------------
+// ======================================
+// CRAPS GAME LOGIC
+// ======================================
 
 int RollDice()
 {
-    int dice1 = random.Next(1, 7);
-    int dice2 = random.Next(1, 7);
+    int die1 = random.Next(1, 7);
+    int die2 = random.Next(1, 7);
 
-    return dice1 + dice2;
+    return die1 + die2;
 }
 
 BetResult PassLineBet()
 {
-    int number = RollDice();
+    int roll = RollDice();
 
     // Come-out roll
-    if (number == 7 || number == 11)
-    {
+    if (roll == 7 || roll == 11)
         return BetResult.Win;
-    }
 
-    if (number == 2 || number == 3 || number == 12)
-    {
+    if (roll == 2 || roll == 3 || roll == 12)
         return BetResult.Loss;
-    }
 
-    // Establish point
-    int point = number;
+    // Point established
+    int point = roll;
 
     while (true)
     {
-        number = RollDice();
+        roll = RollDice();
 
-        if (number == point)
-        {
+        if (roll == point)
             return BetResult.Win;
-        }
 
-        if (number == 7)
-        {
+        if (roll == 7)
             return BetResult.Loss;
-        }
     }
 }
 
 BetResult DontPassBet()
 {
-    int number = RollDice();
+    int roll = RollDice();
 
     // Come-out roll
-    if (number == 2 || number == 3)
-    {
+    if (roll == 2 || roll == 3)
         return BetResult.Win;
-    }
 
-    if (number == 7 || number == 11)
-    {
-        return BetResult.Loss;
-    }
-
-    if (number == 12)
-    {
+    if (roll == 12)
         return BetResult.Push;
-    }
 
-    // Establish point
-    int point = number;
+    if (roll == 7 || roll == 11)
+        return BetResult.Loss;
+
+    // Point established
+    int point = roll;
 
     while (true)
     {
-        number = RollDice();
+        roll = RollDice();
 
-        if (number == 7)
-        {
+        if (roll == 7)
             return BetResult.Win;
-        }
 
-        if (number == point)
-        {
+        if (roll == point)
             return BetResult.Loss;
-        }
     }
 }
